@@ -10,6 +10,9 @@ const PATTERNS: Array<[RegExp, string]> = [
     `$1"${MASK}"`,
   ],
   [/([?&](?:code|code_verifier|access_token|refresh_token)=)[^&\s"']+/gi, `$1${MASK}`],
+  // URL userinfo (`scheme://user:pass@host`, `scheme://user@host`), e.g. proxy credentials. The run before `@` stops
+  // at whitespace, a path, query or fragment start and quotes, so the host, the port and what follows stay intact.
+  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@"<>\\`]+@/gi, `$1${MASK}@`],
 ];
 
 export function registerSecret(value: string | null | undefined): void {

@@ -45,7 +45,7 @@ Removing an `hgi` command, flag, output field or exit code is a breaking change 
 
 ## Which version works with which server
 
-There is no minimum-server-version table, because the CLI asks the server what it supports. The only version pair that matters is the protocol list above. Releases are tagged `vX.Y.Z`; the newest release is the one tested against the current server. Node-based installs require Node.js 22.19 or newer; the prebuilt binaries bundle their own Node.js.
+There is no minimum-server-version table, because the CLI asks the server what it supports. The only version pair that matters is the protocol list above. Releases are tagged `vX.Y.Z`; the newest release is the one tested against the current server. Node-based installs require Node.js 22.19 or newer: on an older Node every command exits 15 (`unsupported_runtime`) with the version it found and the one it needs. The prebuilt binaries bundle their own Node.js.
 
 ## How this is tested
 

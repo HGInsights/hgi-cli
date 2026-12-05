@@ -46,9 +46,15 @@ describe('SKILL.md (Story 10)', () => {
     expect(skillFile).toContain('"ask": ["Bash(hgi run *)"]');
   });
   it('documents every exit code the CLI can return', () => {
-    for (const code of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    for (const code of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15]) {
       expect(skillFile).toMatch(new RegExp(`\\| ${code} \\|`));
     }
+  });
+  it('sends agents to `hgi doctor --json` after 7/8/9/12 and says what 14 and 15 mean', () => {
+    expect(skillFile).toMatch(/After exit 7, 8, 9 or 12, run `hgi doctor --json`[\s\S]*report its failed checks and their fixes to the user/);
+    expect(skillFile).toMatch(/\| 14 \| hgi doctor found a problem \(`doctor_check_failed`\) \| report each entry of `details\.failed_checks` and its fix[^|]*; don't retry \|/);
+    expect(skillFile).toMatch(/\| 15 \| this Node is too old for hgi \(`unsupported_runtime`\) \| tell the user to upgrade Node to 22\.19 or newer, or install the Homebrew or standalone binary; don't retry \|/);
+    expect(skillFile).toContain('"Bash(hgi doctor *)"');
   });
   it('warns agents that outcome_unknown applies to any exit code of a run', () => {
     expect(skillFile).toMatch(/outcome_unknown: true`, whatever its exit code \(1, 7 or 9\)/);

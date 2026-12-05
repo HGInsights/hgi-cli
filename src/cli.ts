@@ -2,6 +2,7 @@ import { Command, CommanderError } from 'commander';
 import { VERSION } from './config.js';
 import { registerAuthCommands } from './commands/auth.js';
 import { registerBudgetCommands } from './commands/budget.js';
+import { registerDoctorCommands } from './commands/doctor.js';
 import { registerInvokeCommands } from './commands/invoke.js';
 import { registerLookupCommands } from './commands/lookup.js';
 import { registerSkillCommands } from './commands/skill.js';
@@ -30,6 +31,7 @@ export function buildProgram(): Command {
   registerUsageCommands(program);
   registerBudgetCommands(program);
   registerSkillCommands(program);
+  registerDoctorCommands(program);
   return program;
 }
 
