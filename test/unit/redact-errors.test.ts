@@ -59,6 +59,29 @@ describe('exit codes', () => {
       else expect(slugs).toHaveLength(1);
     }
     expect(ERROR_EXIT.budget_exceeded).toBe(13);
+    expect(ERROR_EXIT.doctor_check_failed).toBe(14);
+    expect(ERROR_EXIT.unsupported_runtime).toBe(15);
+  });
+});
+
+describe('redact: URL userinfo', () => {
+  it('masks user:password and a bare user, keeping the host and port', () => {
+    expect(redact('proxy http://user:pass@proxy:8080 down')).toBe('proxy http://[REDACTED]@proxy:8080 down');
+    expect(redact('via http://user@proxy')).toBe('via http://[REDACTED]@proxy');
+  });
+  it('masks percent-encoded credentials and passwords holding sub-delimiters', () => {
+    const out = redact('HTTPS_PROXY=https://do%40main%5Cal:p%40ss%3Aw0rd@10.0.0.1:3128/');
+    expect(out).toBe('HTTPS_PROXY=https://[REDACTED]@10.0.0.1:3128/');
+    expect(redact('http://u:p,a)s\'s@h:1')).toBe('http://[REDACTED]@h:1');
+  });
+  it('leaves punctuation that follows the URL intact', () => {
+    expect(redact('(see http://alice:s3cret@proxy:8080), then')).toBe('(see http://[REDACTED]@proxy:8080), then');
+    expect(redact('{"HTTPS_PROXY":"http://alice:s3cret@proxy:8080","x":1}')).toBe('{"HTTPS_PROXY":"http://[REDACTED]@proxy:8080","x":1}');
+    expect(redact('a http://alice:s3cret@proxy, b')).toBe('a http://[REDACTED]@proxy, b');
+  });
+  it('leaves URLs without userinfo and e-mail addresses alone', () => {
+    const text = 'https://phoenix.hginsights.com/api?x=a@b and test@example.com, http://proxy:8080/';
+    expect(redact(text)).toBe(text);
   });
 });
 
