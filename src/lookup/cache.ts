@@ -32,7 +32,7 @@ export function canonicalJson(value: unknown): string {
       .map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`)
       .join(',')}}`;
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? 'null';
 }
 
 /** The entry for one `tools/call`: a hash of the tool name and its input, so no server-supplied name is in a path. */

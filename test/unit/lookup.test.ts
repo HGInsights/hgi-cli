@@ -65,6 +65,8 @@ describe('matching', () => {
     const exact = rank('vendors', 'ACME', cands, { limit: 1, exact: true });
     expect(exact.map((r) => [r.id, r.ambiguous]).sort()).toEqual([[1, true], [2, true]]);
     expect(rank('vendors', 'Acme Inc', cands, { limit: 5, exact: true })[0]?.match).toBe('none');
+    const loose = rank('vendors', 'ACME', cands, { limit: 1, exact: false });
+    expect(loose.map((r) => r.id).sort()).toEqual([1, 2]);
     expect(rank('vendors', 'Acme Corp', cands, { limit: 5, exact: true })).toHaveLength(1);
     expect(rank('vendors', 'Acme Corp', cands, { limit: 5, exact: true })[0]?.ambiguous).toBeUndefined();
   });

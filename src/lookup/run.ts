@@ -49,13 +49,12 @@ class UnexpectedResponse extends Error {}
 
 class LookupRun {
   readonly rows: OutRow[] = [];
-  /** Logical calls (one per cache miss), for the credit sum. */
-  callsMade = 0;
+  /** Results that came back (every attempt, governance re-sends included) that reported a cost. */
+  resultsWithCost = 0;
   /** `tools/call` sends at the start, so `sent()` counts re-sends (governance, transport retries) too. */
   readonly sendsBefore: number;
   cached = 0;
   creditSum = 0;
-  callsWithoutCost = 0;
   /** Per distinct name (normalised key): its rows, computed once. */
   readonly results = new Map<string, LookupRow[] | ErrorRow['error']>();
 
@@ -72,9 +71,10 @@ class LookupRun {
     return this.opts.session.state.toolsCallSends - this.sendsBefore;
   }
 
+  /** The sum of every cost reported, over every attempt. 0 when nothing was sent; null when nothing reported one. */
   creditCost(): number | null {
-    if (this.callsMade === 0) return 0;
-    return this.callsMade > this.callsWithoutCost ? this.creditSum : null;
+    if (this.sent() === 0) return 0;
+    return this.resultsWithCost > 0 ? this.creditSum : null;
   }
 
   /** One tool call's candidates, from the cache when a fresh entry exists. Null: the response had no rows array. */
@@ -89,24 +89,20 @@ class LookupRun {
       }
     }
     assertValidInput(opts.tool, input);
-    this.callsMade += 1;
-    let result: CallToolResult;
-    try {
-      ({ result } = await sendWithRetry(opts.session, opts.tool.name, input, {
-        ...opts.governance,
-        record: async (r) => {
-          await opts.record(r);
-          return null;
-        },
-        report: reportRetry,
-      }));
-    } catch (err) {
-      this.callsWithoutCost += 1;
-      throw err;
-    }
-    const cost = creditCostOf(result);
-    if (cost === null) this.callsWithoutCost += 1;
-    else this.creditSum += cost;
+    const { result } = await sendWithRetry(opts.session, opts.tool.name, input, {
+      ...opts.governance,
+      // Every attempt that came back is billed as it reports, refusals included: one ledger row and its cost.
+      record: async (r) => {
+        await opts.record(r);
+        const cost = creditCostOf(r);
+        if (cost !== null) {
+          this.resultsWithCost += 1;
+          this.creditSum += cost;
+        }
+        return null;
+      },
+      report: reportRetry,
+    });
     const outcome = interpretResult(result, opts.tool.name);
     const found = opts.spec.normalise(outcome.value);
     if (found === null) throw new UnexpectedResponse(`The ${opts.tool.name} response has no rows to read.`);

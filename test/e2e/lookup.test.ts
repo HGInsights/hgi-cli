@@ -438,16 +438,17 @@ describe('Story 4: repeat lookups are instant and free', () => {
     }
   });
 
-  it('calls_sent counts a governance_unavailable re-send', async () => {
+  it('calls_sent and credit_cost count a governance_unavailable re-send', async () => {
     let n = 0;
     handle('get_vendor_information', () => {
       n += 1;
-      if (n === 1) return { isError: true, content: [{ type: 'text', text: 'budget check unavailable' }], _meta: { errorCode: 'governance_unavailable' } };
+      if (n === 1) return { isError: true, content: [{ type: 'text', text: 'budget check unavailable' }], _meta: { errorCode: 'governance_unavailable', creditCost: 2 } };
       return textResult({ vendors: [{ vendor_id: 42, vendor_name: 'Acme' }], total: 1, has_more: false, credits_consumed: 0 }, 0);
     });
     const res = await run(['vendors', 'acme', '--retries', '2', '--retry-budget', '60']);
     expect(res.code, res.stderr).toBe(0);
-    expect(creditOf(res)).toMatchObject({ calls_sent: 2 });
+    // The refused attempt's reported cost counts too, so the billing flag is not lost behind a free success.
+    expect(creditOf(res)).toEqual({ credit_cost: 2, calls_sent: 2, calls_cached: 0, billed: true });
     expect(ledgerRows()).toHaveLength(2);
   });
 });
