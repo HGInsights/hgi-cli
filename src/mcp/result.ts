@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { HgiError, type ErrorCode } from '../errors.js';
 import { redact } from '../redact.js';
+import { lookupKindInMessage, withLookupHint } from '../lookup/hint.js';
 
 export interface CallOutcome {
   value: unknown;
@@ -86,7 +87,7 @@ export function interpretResult(result: CallToolResult, toolName: string): CallO
     if (refusal) {
       throw new HgiError(refusal.code, text, { hint: refusal.hint, details: { ...details, ...refusal.details } });
     }
-    throw new HgiError('tool_error', text, { details });
+    throw withLookupHint(new HgiError('tool_error', text, { details }), lookupKindInMessage(text));
   }
   return { value: extractValue(result), creditCost: creditCostOf(result) };
 }

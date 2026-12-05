@@ -11,3 +11,6 @@ fa13b37cd45082b9054a63227a6d90f8eb451047:test/unit/redact-errors.test.ts:generic
 # that commit: update these two fingerprints with it.
 58da105c577de33c0562199bc9018384e62a967b:test/unit/retry-options.test.ts:generic-api-key:54
 58da105c577de33c0562199bc9018384e62a967b:test/e2e/errors.test.ts:generic-api-key:615
+# Fake token fixture for the lookup normaliser redaction test (issue #44), added in a20a15a before its inline
+# `gitleaks:allow` marker. A rebase rewrites that commit: update this fingerprint with it.
+a20a15a028f8f626c31dcd7861b1f0158bbb1aa5:test/unit/lookup.test.ts:generic-api-key:120

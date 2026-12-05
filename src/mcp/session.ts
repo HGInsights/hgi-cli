@@ -11,6 +11,7 @@ import type { CommandContext } from '../commands/context.js';
 import { mcpUrl, VERSION } from '../config.js';
 import { debug } from '../debug.js';
 import { HgiError, toHgiError } from '../errors.js';
+import { lookupKindInMessage, withLookupHint } from '../lookup/hint.js';
 import { createTransportFetch, maxHttpSends, retryLimits, type TransportRetryOptions, type TransportState } from './transport-fetch.js';
 import type { McpTool } from './tools.js';
 
@@ -52,10 +53,11 @@ function mapMcpErrorInner(err: unknown, state: TransportState): HgiError {
         cause: err,
       });
     }
-    return new HgiError('tool_error', `The server returned an error: ${err.message}`, {
+    const toolError = new HgiError('tool_error', `The server returned an error: ${err.message}`, {
       details: { jsonrpc_code: err.code },
       cause: err,
     });
+    return withLookupHint(toolError, lookupKindInMessage(err.message));
   }
   const unsupported = /Server's protocol version is not supported: (\S+)/.exec(err instanceof Error ? err.message : '');
   if (unsupported) {

@@ -8,11 +8,12 @@ import { toolsCachePath, writeToolsCache } from '../mcp/cache.js';
 import { budgetId as ledgerBudgetId, ledgerPath, parseLabel, recordCall } from '../ledger.js';
 import { checkBudget, recordSpend, resolveBudgetId, resolveMaxCredits } from '../budget.js';
 import { creditCostOf, interpretResult } from '../mcp/result.js';
-import { openSession } from '../mcp/session.js';
+import { openSession, type McpSession } from '../mcp/session.js';
+import type { Credentials } from '../auth/credentials-store.js';
 import { retryLimits, type TransportRetryOptions } from '../mcp/transport-fetch.js';
 import { verbFor, type McpTool, type Verb } from '../mcp/tools.js';
 import { assertValidInput } from '../mcp/validate.js';
-import { buildContext } from './context.js';
+import { buildContext, type CommandContext } from './context.js';
 import { applySelect } from '../output/select.js';
 import { emit, preflightOutput } from './emit.js';
 import { preflightBatchFlags, readIds, runBatch } from './batch.js';
@@ -49,6 +50,50 @@ export function transportRetryOptions(r: RetryOptions): TransportRetryOptions {
     ...(r.retryBudgetMs !== null ? { retryBudgetMs: r.retryBudgetMs } : {}),
     onRetry: reportRetry,
   };
+}
+
+/** `governance_unavailable` re-sends: on `hgi call` (and lookup) only, and only when retries are set. */
+export function governanceFor(verb: Verb, retryOptions: RetryOptions, transport: TransportRetryOptions): { retries: number; budgetMs: number } {
+  return { retries: verb === 'call' ? (retryOptions.retries ?? 0) : 0, budgetMs: retryLimits(transport).budgetMs };
+}
+
+/** A fresh `tools/list` (never the cache), written back to the tools cache for `hgi tools list`. */
+export async function freshToolList(session: McpSession, ctx: CommandContext, creds: Credentials): Promise<McpTool[]> {
+  const tools = await session.listTools();
+  writeToolsCache(toolsCachePath(...mcpCacheKey(ctx.base, creds)), {
+    fetched_at: Date.now(),
+    mcp_version: session.state.mcpVersion,
+    server: session.serverInfo,
+    tools,
+  });
+  return tools;
+}
+
+/**
+ * Records one result in the credit ledger. Called before interpreting (which throws on isError) and before any
+ * output, so an isError result, a failed --out or a broken stdout still leaves the row. Never fails the call.
+ */
+export function ledgerRecorder(
+  ctx: CommandContext,
+  session: McpSession,
+  ledger: string | null,
+  verb: Verb,
+  toolName: string,
+  label: string | null,
+): (result: CallToolResult) => Promise<void> {
+  return (result) =>
+    recordCall(ledger, {
+      v: 1,
+      ts: new Date().toISOString(),
+      host: new URL(ctx.base).host,
+      verb,
+      tool: toolName,
+      label,
+      credit_cost: creditCostOf(result),
+      budget_id: ledgerBudgetId(),
+      mcp_version: session.state.mcpVersion,
+      status: result.isError ? 'tool_error' : 'ok',
+    });
 }
 
 export function parseTimeoutMs(raw: string): number {
@@ -211,7 +256,7 @@ async function runInvoke(verb: Verb, toolName: string, opts: InvokeOptions, cmd:
   const retryOptions = resolveRetryOptions({ retries: opts.retries, retryBudget: opts.retryBudget });
   const transportRetry = transportRetryOptions(retryOptions);
   // `governance_unavailable` is re-sent on `hgi call` only, and only when retries are set.
-  const governance = { retries: verb === 'call' ? (retryOptions.retries ?? 0) : 0, budgetMs: retryLimits(transportRetry).budgetMs };
+  const governance = governanceFor(verb, retryOptions, transportRetry);
   const label = parseLabel(opts.label);
   const ledger = ledgerPath();
   const ids = opts.ids === undefined ? undefined : await readIds({ ...opts, ids: opts.ids }, input);
@@ -222,29 +267,9 @@ async function runInvoke(verb: Verb, toolName: string, opts: InvokeOptions, cmd:
   const ctx = buildContext(cmd);
   const creds = ctx.tokens.loadCredentials();
   const session = await openSession(ctx, { timeoutMs, retry: transportRetry });
-  // Recorded before interpreting (which throws on isError) and before any output, so an isError
-  // result, a failed --out or a broken stdout still leaves the row. Never fails the call.
-  const recordUsage = (result: CallToolResult): Promise<void> =>
-    recordCall(ledger, {
-      v: 1,
-      ts: new Date().toISOString(),
-      host: new URL(ctx.base).host,
-      verb,
-      tool: toolName,
-      label,
-      credit_cost: creditCostOf(result),
-      budget_id: ledgerBudgetId(),
-      mcp_version: session.state.mcpVersion,
-      status: result.isError ? 'tool_error' : 'ok',
-    });
+  const recordUsage = ledgerRecorder(ctx, session, ledger, verb, toolName, label);
   try {
-    const tools = await session.listTools();
-    writeToolsCache(toolsCachePath(...mcpCacheKey(ctx.base, creds)), {
-      fetched_at: Date.now(),
-      mcp_version: session.state.mcpVersion,
-      server: session.serverInfo,
-      tools,
-    });
+    const tools = await freshToolList(session, ctx, creds);
     const tool = tools.find((t) => t.name === toolName);
     if (!tool) {
       const near = suggest(toolName, tools);

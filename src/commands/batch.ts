@@ -12,11 +12,11 @@ import type { McpTool } from '../mcp/tools.js';
 import { assertValidInput } from '../mcp/validate.js';
 import { formatValue, parseFormat, type Format } from '../output/format.js';
 import { readInputFile } from '../output/out-file.js';
-import { escapeJsonForTerminal, sanitizeForTerminal } from '../output/sanitize.js';
+import { escapeJsonForTerminal } from '../output/sanitize.js';
 import { applySelect } from '../output/select.js';
 import { writeStream } from '../output/stdout.js';
 import { redact } from '../redact.js';
-import { emitText } from './emit.js';
+import { writeRowsText } from './emit.js';
 import { readStdin, reportCredit, reportRetry } from './io.js';
 import { companyPager, type CompanyPager } from './paging.js';
 import { sendWithRetry } from './retry.js';
@@ -165,7 +165,7 @@ class Run {
 }
 
 /** A failure that becomes a row error (or a truncated row) while the run goes on. Anything else stops the run. */
-function isRowFailure(err: HgiError): boolean {
+export function isRowFailure(err: HgiError): boolean {
   return err.code === 'tool_error' && err.details?.outcome_unknown !== true && err.details?.budget_write_failed !== true;
 }
 
@@ -288,25 +288,7 @@ function printMeta(run: Run): void {
 /** Writes buffered rows. Returns false when --out could not be written and the rows went to stdout instead. */
 async function writeBuffered(run: Run, opts: BatchOptions): Promise<{ outError?: HgiError }> {
   if (run.streaming) return {};
-  const text = render(run.rows, run.format);
-  if (!opts.out) {
-    await emitText(text, run.format);
-    return {};
-  }
-  try {
-    await emitText(text, run.format, { out: opts.out });
-    return {};
-  } catch (err) {
-    const outError = toHgiError(err);
-    const note = `hgi: could not write ${opts.out} (${String(outError.details?.reason ?? outError.code)}); the rows were printed to stdout instead.`;
-    process.stderr.write(`${sanitizeForTerminal(redact(note))}\n`);
-    try {
-      await emitText(text, run.format);
-    } catch {
-      // stdout is gone too; the error below still says what happened
-    }
-    return { outError };
-  }
+  return writeRowsText(render(run.rows, run.format), run.format, opts.out);
 }
 
 function withProgress(details: Record<string, unknown> | undefined, run: Run, extra: Record<string, unknown> = {}): Record<string, unknown> {

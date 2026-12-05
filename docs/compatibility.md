@@ -35,6 +35,10 @@ The list above is checked against the SDK by a test, so it cannot drift from wha
 | supporting any version on the list | the connection fails with `server_unreachable` (exit 7, `details.reason: unsupported_protocol_version`) and tells you to upgrade `hgi`; it never crashes |
 | the OAuth features `hgi` uses (PKCE S256, loopback redirect, client metadata document) | sign-in is rejected by the server and fails with `oauth_error` (exit 8) carrying the server's error; `hgi` does not probe for these features first |
 
+### The lookup kind table
+
+`hgi` never hard-codes tool names, with one documented exception: `hgi lookup`'s kind table in `src/lookup/kinds.ts` names the catalogue tool behind each kind (`list_intent_topics`, `get_product_category`, `get_vendor_information`, `product_search_and_enrich`, `search_industries_naics_sic`). Each run checks those tools against a fresh tool list. If the server renames or drops one, or stops marking it read-only, that kind fails cleanly with exit 2 (`lookup_unavailable`, nothing sent) and shows `available: false` in `hgi lookup --list` until `hgi` is updated; the other kinds and every other command keep working. A changed response shape without the expected rows array makes that name's row an `unexpected_response` error (exit 3).
+
 ## Deprecation
 
 Removing an `hgi` command, flag, output field or exit code is a breaking change and ships in a new major version. Exit codes and the JSON error body are documented in [exit-codes.md](exit-codes.md) and are stable within a major version. The shipped Claude Code skill is updated in the same release as any change it describes.

@@ -15,10 +15,15 @@ export interface ToolsCache {
   tools: McpTool[];
 }
 
-export function toolsCachePath(base: string, orgSlug: string, userId: string): string {
+/** `<host>-<org>-<userHash>`: the per-server, per-org, per-user part of every cache file name. */
+export function cacheScope(base: string, orgSlug: string, userId: string): string {
   const userHash = createHash('sha256').update(userId).digest('hex').slice(0, 12);
   const org = orgSlug.replace(/[^a-z0-9_-]/gi, '_');
-  return path.join(cacheDir(), `tools-${hostSlug(base)}-${org}-${userHash}.json`);
+  return `${hostSlug(base)}-${org}-${userHash}`;
+}
+
+export function toolsCachePath(base: string, orgSlug: string, userId: string): string {
+  return path.join(cacheDir(), `tools-${cacheScope(base, orgSlug, userId)}.json`);
 }
 
 export function readToolsCache(file: string, now = Date.now()): ToolsCache | null {

@@ -125,6 +125,46 @@ Without `--all-pages`, `--meta` is unchanged. `--all-pages` is not available on 
 - A follow-up that fails with a tool error ends paging for that company only; the run goes on and ends with exit 3. Any other failure stops the run; see [exit codes](exit-codes.md#partial-output-from---ids).
 - One credit line at the end, the sum of every call. `--meta`'s summary counts follow-ups in `calls` and adds `truncated_rows` (rows whose `result` is marked truncated): `{"calls", "retries", "rows", "row_errors", "truncated_rows", "credit_cost", "calls_without_cost"}`. With `--retries`, follow-up pages get the same retries as batch calls; one whose retries run out is handled like any other follow-up failure.
 
+## `hgi lookup`
+
+`hgi lookup <kind> <name...>` (or `--file`) prints rows, grouped by name in input order, exact matches first, then best score:
+
+```json
+[
+  {"kind": "intent-topics", "query": "hybrid cloud", "name": "Hybrid Cloud", "id": "t-hc", "parent": "Cloud", "score": 1, "match": "exact"},
+  {"kind": "intent-topics", "query": "hybrid cloud", "name": "Hybrid Cloud Storage", "id": "t-hcs", "parent": "Cloud", "score": 0.67, "match": "contains"},
+  {"kind": "intent-topics", "query": "quantum widgets", "name": null, "id": null, "parent": null, "score": 0, "match": "none"}
+]
+```
+
+- `query` is the name as you gave it (trimmed). A duplicate name is looked up once and its rows repeat at each position.
+- `name`, `id`: the catalogue entry. `id` keeps the JSON type the catalogue returns and the filters take: hex strings for categories and intent topics, integers for industries, vendors and products, code strings for NAICS and SIC. It can be pasted into `--input` as it is.
+- `parent`: the intent topic's category, `category_parent_id`, `vendor_parent_id`, a product's vendor name, or a NAICS top-parent code; else `null`. Categories add `path`, the category tree joined with ` > `.
+- `score` is 0 to 1: `1` for a match equal to the name ignoring case and extra spaces, otherwise the overlap of the two names' words (Jaccard, 2 decimals). `match` is `exact`, `contains` (the whole name is inside the entry's name), `partial` (the entry came from the per-word fallback, or the tool ranked it without containing the name) or `none` (one row, when nothing was found).
+- At most `--limit` rows per name (default 5, 1–50), except that every exact match is always printed. `--exact` keeps only `exact` rows, all of them; a name with more than one exact match marks each `ambiguous: true` (with or without `--exact`).
+- A name whose call failed has one row `{"kind", "query", "error": {"code", "message"}}` (see [exit codes](exit-codes.md#partial-output-from-hgi-lookup)).
+- The default format is `hgi call`'s: a table on a terminal, JSON otherwise. `-f jsonl` streams one row per line as each name is looked up; the other formats and `--out` are written once at the end (or, on a stop, with the rows so far). `--select` keeps fields of each row.
+
+After the rows, stderr gets one summary line, counting distinct names:
+
+```text
+lookup: 47 of 49 names matched; 2 not found: "foo", "bar"; 1 ambiguous
+```
+
+With `--json-errors`, or when stderr is not a terminal, it is a JSON line: `{"lookup_summary":{"names":49,"matched":47,"not_found":["foo","bar"],"ambiguous":1,"failed":0}}`. Then one credit line, the sum over the calls sent, with how many were sent (re-sends included) and how many were answered from the cache: `credit_cost: 0 (2 calls sent, 47 from cache)`, or `{"credit_cost":0,"calls_sent":2,"calls_cached":47}`. Catalogue tools cost 0; a sum above 0 reads `credit_cost: 3 (a catalogue tool billed; expected 0) (...)`, and the JSON line adds `"billed":true`.
+
+Each answer is cached for 24 hours, one file per call, under the cache directory (`lookup/<host>-<org>-<user hash>/`). A cache hit sends nothing and writes no ledger row; `--refresh` skips reading the cache. Every call that is sent is recorded in the credit ledger with `verb: "call"` and label `lookup` (or your `--label`).
+
+### `--list`
+
+`hgi lookup --list` prints one row per kind, from a fresh tool list (it sends no `tools/call`):
+
+```json
+{"kind": "categories", "tool": "get_product_category", "available": true, "filter_fields": "category_ids, category_names, product_category_ids, installs.product_categories.ids, spend.categories.ids", "note": "product category ids and names; also the ids spend filters take (company_spend category_ids)"}
+```
+
+`available` is `true` when the server offers you that tool and marks it read-only. `filter_fields` names the filter inputs the kind's ids feed.
+
 ## `hgi tools list`
 
 `hgi tools list --json` prints `{base_url, mcp_version, server, fetched_at, from_cache, count, tools: [...]}`. Each tool has `name`, `verb` (`call` or `run`), `read_only` (`true`, `false` or `null` when the server gave no annotation), `description`, `required`, `parameters` and the full `input_schema`. The list is cached for 15 minutes per server, organization and user; `--refresh` asks the server. The served MCP version comes from the server (`X-MCP-Version`).
