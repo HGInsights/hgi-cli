@@ -122,7 +122,7 @@ describe('normalisers (recorded shapes)', () => {
   });
 
   it('malformed rows are skipped, oversize responses capped, strings redacted', () => {
-    const secret = 'tok_0123456789abcdefSECRET';
+    const secret = 'tok_0123456789abcdefSECRET'; // gitleaks:allow
     registerSecret(secret);
     try {
       const vendors = [
