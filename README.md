@@ -76,6 +76,7 @@ hgi auth login --no-browser          # prints a URL; open it anywhere, then past
 | `hgi call <tool> --input '<json>'` | run a read-only tool |
 | `hgi call <tool> --ids @file` | run a read-only batch tool over a list of HG ids or domains, one row per line |
 | `hgi call <tool> --all-pages` | fetch every page of an offset-paged tool and print one merged result; each extra page is a separate, billed call ([details](docs/output-formats.md#hgi-call---all-pages)) |
+| `hgi lookup <kind> <name...>` / `--file <path>` / `--list` | turn intent topic, category, vendor, product, industry, NAICS or SIC names into the ids filters need ([details](#looking-up-names)) |
 | `hgi run <tool> --input '<json>'` | run a state-changing tool |
 | `hgi usage [--since <when>] [--by tool\|label\|day\|call]` | what `hgi` spent on this machine, from the local credit ledger (no sign-in needed) |
 | `hgi budget status` / `hgi budget reset` | what this run has spent against `hgi call --max-credits`, and starting the count over (local only) |
@@ -127,7 +128,7 @@ Recommended Claude Code permissions: allow lookups, ask for everything else. Put
 ```json
 {
   "permissions": {
-    "allow": ["Bash(hgi call *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)"],
+    "allow": ["Bash(hgi call *)", "Bash(hgi lookup *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)"],
     "ask": ["Bash(hgi run *)"]
   }
 }
@@ -154,6 +155,27 @@ hgi call company_spend --ids @accounts.csv --ids-column hg_id --input '{"categor
 ```
 
 Each row is `{"input": "<your line>", "result": {...}}` or `{"input": "<your line>", "error": {"code": "not_found", "message": "..."}}`, so joining back to your spreadsheet works even when the server drops leading zeros from ids or you wrote `https://www.Example.com/about`. Duplicate lines are sent once and get their row repeated. Running the same file again sends identical batches. The rest of `--input` is sent with every batch. A failed batch marks its rows with the error, the run continues, and the exit code is 3. Out of credits, an expired sign-in or an unreachable server stops the run at once, with the rows so far kept (see [exit codes](docs/exit-codes.md#partial-output-from---ids)). The total credit cost is printed once at the end.
+
+### Looking up names
+
+Filters take ids; people think in names. `hgi lookup` turns names into the ids (or codes) a filter needs:
+
+```bash
+hgi lookup intent-topics "hybrid cloud" "data backup" -f json
+hgi lookup categories --file categories.txt --exact -f csv --select query,id
+hgi lookup --list      # every kind, the filter fields its ids feed, and whether it is available to you
+```
+
+Kinds: `intent-topics`, `categories` (also the ids spend filters take), `vendors`, `products`, `industries`, `naics`, `sic`. Each row is `{kind, query, name, id, parent, score, match}` (categories add `path`), at most `--limit` (default 5, 1–50) per name, best first. `match` is `exact`, `contains`, `partial` or `none`. Each name is sent whole; when that finds nothing, up to 3 of its words are tried.
+
+- `--file <path>` / `--file -`: one name per line; blank and `#` lines skipped; duplicates looked up once. Not combined with names on the command line.
+- `--exact`: keep only exact (case- and space-insensitive) matches. A name with several prints every one, marked `ambiguous: true`; one is never picked for you.
+- `--refresh`: skip the 24-hour lookup cache (fresh answers are still cached).
+- `-f`, `--select`, `--out`, `--label` (default `lookup`), `--timeout`, `--retries`, `--retry-budget` work as on `hgi call`.
+
+A name with no match prints one row with `id: null, match: "none"`, and the run still exits 0. After the rows, stderr gets a summary (`lookup: 47 of 49 names matched; 2 not found: "foo", "bar"`) and one credit line with how many calls were sent and how many came from the cache. Catalogue tools cost 0 credits; a line that says otherwise is flagged. Lookups are not counted against the `--max-credits` run cap. See [output formats](docs/output-formats.md#hgi-lookup) and [exit codes](docs/exit-codes.md#partial-output-from-hgi-lookup).
+
+When `hgi call` fails because a filter field had an invalid value, the error names the `hgi lookup` command to run (`details.lookup_kind`).
 
 ## Configuration
 

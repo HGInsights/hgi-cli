@@ -6,8 +6,8 @@ Every failure has its own exit code, so a script can branch without parsing Engl
 |---|---|---|
 | 0 | | success |
 | 1 | `internal_error` | a bug in `hgi`. Never used for a server response or a usage error |
-| 2 | `invalid_input` | bad flags or usage; invalid JSON; input that fails the tool's schema; unknown tool; unreadable `--input @file` or `--ids @file`; `--out` refusals (exists, symlink, protected path, `--force` on `call`); config-dir or `HGI_LEDGER` workspace guard (`workspace_guard`); a bad `--label` (`bad_label`), `hgi usage --since` (`bad_since`) or `--by` (`bad_by`); any `--ids` refusal (see [below](#partial-output-from---ids)); any `--all-pages` refusal, `not_pageable` among them (see [below](#partial-output-from---all-pages)). Nothing is sent |
-| 3 | `tool_error` | the tool returned `isError` (including server-side invalid arguments, which the server reports in-band), a JSON-RPC error, or a response `hgi` could not parse after the call was sent. With `--ids`: at least one batch call failed, or (with `--all-pages`) a follow-up page failed for at least one company (every row is printed first) |
+| 2 | `invalid_input` | bad flags or usage; invalid JSON; input that fails the tool's schema; unknown tool; unreadable `--input @file` or `--ids @file`; `--out` refusals (exists, symlink, protected path, `--force` on `call`); config-dir or `HGI_LEDGER` workspace guard (`workspace_guard`); a bad `--label` (`bad_label`), `hgi usage --since` (`bad_since`) or `--by` (`bad_by`); any `--ids` refusal (see [below](#partial-output-from---ids)); any `--all-pages` refusal, `not_pageable` among them (see [below](#partial-output-from---all-pages)); any `hgi lookup` refusal: `unknown_kind`, `bad_lookup_args`, `bad_limit`, `lookup_unavailable` (see [below](#partial-output-from-hgi-lookup)). Nothing is sent |
+| 3 | `tool_error` | the tool returned `isError` (including server-side invalid arguments, which the server reports in-band), a JSON-RPC error, or a response `hgi` could not parse after the call was sent. With `--ids`: at least one batch call failed, or (with `--all-pages`) a follow-up page failed for at least one company (every row is printed first). With `hgi lookup`: at least one name's call failed (every row is printed first) |
 | 4 | `login_required`, `login_expired`, `phoenix_account_required` | no credentials; a second 401 after one refresh; the refresh token was rejected (`invalid_grant`). `phoenix_account_required`: the server says the signed-in identity has no Phoenix account; sign up, or sign in with `hgi auth login` as an account that has one |
 | 5 | `rate_limited` | 429 after bounded retries (MCP calls: 3 by default, `--retries` to change; see [Retries](#retries)), or a `Retry-After` longer than what is left of the retry budget; `details.attempts` says how many times the request was sent. A 429 from the userinfo or revoke endpoint exits at once |
 | 6 | `credit_limit_exceeded`, `user_credit_limit_exceeded` | the server refused the call: your organization's credit allowance (`credit_limit_exceeded`) or your personal credit budget (`user_credit_limit_exceeded`) is used up. Retrying will not help; ask an admin, or wait for the next billing period |
@@ -44,6 +44,7 @@ When stderr is not a terminal (or you pass `--json-errors`), errors are one JSON
   - `budget_write_failed: true` on a server refusal (exit 3, 4, 6, 7 or 11) whose spend could not be recorded under a run cap; the refusal is still the error to act on
   - `spent`, `max` and `budget_id` on `budget_exceeded`
   - `partial_result: true` and `pages_fetched` (the pages requested, the failed one included; a re-sent page counts once) when `--all-pages` stopped after page 1; `out_write_failed: true` when the partial result could not be written to `--out` and went to stdout instead
+  - `lookup_kind` (`details.lookup_kind`) on a schema failure (exit 2, `reason: "schema"`) or a `tool_error` (exit 3) caused by a filter field whose valid values `hgi lookup` can find: the kind to look up. The hint then starts with `Look up valid values with: hgi lookup <kind> "<name>"`, followed by any hint the error already had. The field comes from the schema-validation path, or else from a whole-word match of the field name in the server's message. `error.code` and the exit code never change. Fields mapped: `category_ids`, `category_names`, `product_category_ids`, `product_categories.ids`, `categories.ids`, `category_id` → `categories`; `topic_ids`, `topics.ids` → `intent-topics`; `vendor_ids`, `vendor_id` → `vendors`; `product_ids`, `product_id`, `products.ids` → `products`; `industry_ids`, `industries.ids` → `industries`; `naics_codes` → `naics`; `sic_codes` → `sic`
   - `kind` on `local_state_error`: `credentials_corrupt`, `credentials_unsafe`, `lock_timeout`, `lock_compromised`, `write_failed`, `budget_corrupt`, `budget_write_failed`, `ledger_unsafe` or `read_failed`; with `tool_ran` when the tool already ran
 
 On a terminal, errors are plain text with a hint.
@@ -97,6 +98,22 @@ Exit 2 refusals specific to `--all-pages`, each before anything is sent (`detail
 | `max_pages_without_all_pages` | `--max-pages` without `--all-pages` |
 | `bad_max_pages` | `--max-pages` is not a whole number of at least 1 |
 | `offset_with_all_pages` | `--input` already has `offset`; `--all-pages` sets it |
+
+## Partial output from `hgi lookup`
+
+`hgi lookup` refuses these before anything is sent, with exit 2 and `details.reason`:
+
+- `unknown_kind`: not one of the 7 kinds (`details.kinds` lists them).
+- `bad_lookup_args`: names on the command line and `--file` together, neither, an empty name, a `--file` with no names, or `--list` with a kind, names or `--file`.
+- `bad_limit`: `--limit` is not a whole number from 1 to 50.
+- `lookup_unavailable`: the kind's tool is missing from the server's tool list, or is not marked read-only. `details.kind` and `details.tool` name them. `hgi lookup` only sends tools `hgi call` would send, checked on a fresh tool list every run.
+- `schema` (and `protected_path`, `input_unreadable` for `--file`), as on `hgi call`.
+
+A name with no match is not an error: it prints one row with `match: "none"` and the run exits 0. Otherwise lookups end like `--ids`:
+
+- **3**: every row was printed, but the call for at least one name failed (`isError`, a JSON-RPC error, or a response without its rows array). That name's row is `{kind, query, error: {code, message}}`; the run went on. `details` has `failed_names`, `rows_emitted` and `calls_made`.
+- **Any other code stops the run at once**, as for `--ids`: no further call is sent, nothing is re-sent after a failure that may have run (`outcome_unknown`), the rows already printed are kept, and `details` adds `rows_emitted` and `calls_made` (every `tools/call` sent, re-sends included).
+- **12 with `details.tool_ran: true`**: `--out` could not be written at the end; the rows are on stdout.
 
 ## `outcome_unknown`
 

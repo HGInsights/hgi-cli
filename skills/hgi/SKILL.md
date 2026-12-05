@@ -16,6 +16,7 @@ description: Look up company, contact, technology, intent and spend data from th
 5. **Never read, print or copy the credentials file** under `~/.config/hgi/`, and do not put tokens in commands. If `hgi` says the login is missing or expired, ask the user to run `hgi auth login` themselves. It opens their browser.
 6. **Using the wrong verb fails safely.** `hgi call` on a state-changing tool, or `hgi run` on a read-only tool, exits 10, names the right verb, and sends nothing.
 7. **Show a plan before working through a list.** When the work needs more than one batch (see `## Recipes`), first run one sample batch and report its `credit_cost`. Then show the plan: the calls, the number of batches, and the total estimated by extrapolating from the sample. **Wait for the user's go-ahead** before running the rest. Estimate only from the reported `credit_cost`, never from a price list; a figure from a past run may appear only as an example, labelled "observed".
+8. **Look up canonical values with `hgi lookup` before filtering. Never guess ids or category names.** Filters take ids (intent topics, categories, vendors, products, industries) or codes (NAICS, SIC). Run `hgi lookup <kind> "<name>" -f json` (or `--file names.txt --exact` for a list) and paste the `id` it returns. A row with `match: "none"` means the name was not found: tell the user, don't substitute a near match. Several rows with `ambiguous: true` mean the name matches more than one entry: ask which. When a call fails with `details.lookup_kind`, run the `hgi lookup` command its hint names.
 
 ## Recommended permissions (Claude Code)
 
@@ -24,7 +25,7 @@ Allow lookups, ask for everything that can change state. Put this in your user s
 ```json
 {
   "permissions": {
-    "allow": ["Bash(hgi call *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)"],
+    "allow": ["Bash(hgi call *)", "Bash(hgi lookup *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)"],
     "ask": ["Bash(hgi run *)"]
   }
 }
@@ -34,6 +35,7 @@ Allow lookups, ask for everything that can change state. Put this in your user s
 
 ```bash
 hgi tools list --json                                   # what can I call?
+hgi lookup intent-topics "hybrid cloud" "data backup" -f json  # names → ids for filters (also categories, vendors, products, industries, naics, sic; --list for all)
 hgi call company_enrich --input '{"domain":"acme.com"}' # lookup, JSON on stdout
 hgi call search_companies --input '{"query":"saas"}' --select name,domain -f csv
 hgi call <tool> --input '{"limit":100}' --out result.json        # big result to a new file

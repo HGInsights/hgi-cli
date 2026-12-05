@@ -54,6 +54,8 @@ describe('pagingSpec over the live tool-list snapshot', () => {
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) return p === path.join('src', 'generated') ? [] : walk(p);
+        // The lookup kind table is the one documented exception (CONTRIBUTING.md, docs/compatibility.md).
+        if (p === path.join('src', 'lookup', 'kinds.ts')) return [];
         return p.endsWith('.ts') ? [p] : [];
       });
     for (const file of walk('src')) {
