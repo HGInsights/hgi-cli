@@ -171,6 +171,27 @@ Each answer is cached for 24 hours, one file per call, under the cache directory
 
 On a terminal or with `-f table|csv`, `tools list` prints `name`, `verb`, `required`, `description` (table descriptions are shortened to their first line) and the MCP version on stderr.
 
+## `hgi doctor`
+
+`hgi doctor` checks the setup and prints one report. It sends no `tools/call` and opens no MCP session, so it is free; its only requests are one GET of the server URL, OAuth discovery and, when you are signed in, the userinfo request (with a token refresh first if the access token has expired, exactly as any command would). `--timeout <seconds>` (default 15) bounds each request.
+
+`hgi doctor --json` (the default when stdout is not a terminal) prints:
+
+```json
+{"schema": 1, "ok": false, "hgi_version": "0.3.0", "checks": [
+  {"id": "version", "status": "pass", "summary": "hgi 0.3.0, installed as npm", "details": {"version": "0.3.0", "install_method": "npm"}},
+  {"id": "reach", "status": "fail", "code": "network_proxy_tls", "summary": "TLS verification failed for phoenix.hginsights.com (SELF_SIGNED_CERT_IN_CHAIN).", "fix": "If a corporate proxy re-signs traffic, point NODE_EXTRA_CA_CERTS at its CA bundle.", "details": {"cause": "SELF_SIGNED_CERT_IN_CHAIN"}}
+]}
+```
+
+- `ok` is `false` when any check is `fail`; the exit code is then 14 (`doctor_check_failed`, [exit codes](exit-codes.md)), otherwise 0.
+- `checks` always has these ids, in this order: `version`, `node`, `server_url`, `proxy`, `ca_certs`, `dns`, `reach`, `oauth_metadata`, `sign_in`, `skill`.
+- `status` is `pass`, `warn` (works, but something should be fixed), `fail` or `skip` (does not apply, or a check it depends on failed; `summary` says why). Every check that is not `pass` has a one-line `fix`. Every `fail` has a `code`: the existing error code for that problem.
+- `details` by check: `version`: `version`, `install_method` (`binary`, `homebrew`, `npm` or `unknown`); `node`: `node_version` (and `required` on a fail); `server_url`: `url`, `source` (`flag`, `env` or `default`); `proxy`: `variables` (the proxy variables that are set, credentials masked) and `proxy` (the proxy used for the server, or `null`); `ca_certs`: `path`, `certificates`, `invalid`; `dns`: `host`, `address`; `reach`: `status`; `oauth_metadata`: `issuer`; `sign_in`: `email`, `organization` (`slug`, `name`), `refreshed`; `skill`: `path`. A failed check's `details` are the error's own (for example `cause`).
+- No access token, refresh token or proxy credential appears in the report or on stderr.
+
+On a terminal or with `-f table|csv`, `doctor` prints one row per check: `check`, `status`, `summary`, `fix`. `-f jsonl` prints the checks one per line. `--json` is shorthand for `-f json`.
+
 ## `hgi usage`
 
 `hgi usage [--since <when>] [--by tool|label|day|call]` reads the local credit ledger (no sign-in, no network) and keeps only rows for the current base URL's host, so staging and production never mix. The JSON value is a top-level array.

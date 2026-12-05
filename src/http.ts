@@ -21,6 +21,13 @@ export interface RequestOptions {
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
+let defaultTimeoutMs = DEFAULT_TIMEOUT_MS;
+
+/** Sets the timeout of requests that pass none (OAuth discovery, refresh, userinfo). Only `hgi doctor --timeout` uses it. */
+export function setDefaultTimeoutMs(ms: number): void {
+  defaultTimeoutMs = ms;
+}
+
 export function proxyFor(target: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const url = new URL(target);
   const noProxy = (env.NO_PROXY ?? env.no_proxy ?? '')
@@ -50,7 +57,7 @@ export async function httpRequest(
 ): Promise<HttpResponse> {
   const headers = new UndiciHeaders(init.headers);
   headers.set('User-Agent', USER_AGENT);
-  const timeout = AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(opts.timeoutMs ?? defaultTimeoutMs);
   const callerSignals = [opts.signal, init.signal as AbortSignal | null | undefined].filter((x): x is AbortSignal => Boolean(x));
   const signal = callerSignals.length ? AbortSignal.any([timeout, ...callerSignals]) : timeout;
   const target = String(url);

@@ -25,7 +25,7 @@ Allow lookups, ask for everything that can change state. Put this in your user s
 ```json
 {
   "permissions": {
-    "allow": ["Bash(hgi call *)", "Bash(hgi lookup *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)"],
+    "allow": ["Bash(hgi call *)", "Bash(hgi lookup *)", "Bash(hgi tools list *)", "Bash(hgi auth whoami)", "Bash(hgi doctor *)"],
     "ask": ["Bash(hgi run *)"]
   }
 }
@@ -169,6 +169,10 @@ Not null, but easy to misread:
 | 12 | local credential or file problem | follow the hint. If `details.tool_ran` is `true`, the tool already ran and its result is on stdout: do not re-run it |
 | any, with `details.partial_result: true` | `--all-pages` stopped on a later page; the pages fetched so far are on stdout (or `--out`), unfinished parts marked `truncated`. With `--ids`, the rows so far, the last one possibly `truncated` (`rows_emitted`, `calls_made`) | keep them, they were billed; then act on the code as its own row says. Don't re-fetch pages you already have |
 | 13 `budget_exceeded` | the run spent its `--max-credits` cap; nothing more was sent (with `--ids`, keep the rows already printed) | stop; tell the user what was spent (`details.spent` of `details.max`). Only the user raises the cap or runs `hgi budget reset` |
+| 14 | hgi doctor found a problem (`doctor_check_failed`) | report each entry of `details.failed_checks` and its fix from the report on stdout; don't retry |
+| 15 | this Node is too old for hgi (`unsupported_runtime`) | tell the user to upgrade Node to 22.19 or newer, or install the Homebrew or standalone binary; don't retry |
+
+**After exit 7, 8, 9 or 12, run `hgi doctor --json`** (read-only and free: it sends no MCP request) and report its failed checks and their fixes to the user, instead of guessing at the cause.
 
 Errors are JSON on stderr when it is not a terminal: `{"schema":1,"error":{"code","exit_code","message","hint","details"}}`. Branch on `error.code`, not on the message.
 
