@@ -1,4 +1,6 @@
 import { protectedDirs } from '../config.js';
+import { HgiError, toHgiError } from '../errors.js';
+import { redact } from '../redact.js';
 import { applySelect } from '../output/select.js';
 import { defaultFormat, formatValue, parseFormat, type Format } from '../output/format.js';
 import { preflightOutFile, writeOutFile } from '../output/out-file.js';
@@ -50,4 +52,29 @@ export async function emitText(formatted: string, format: Format, opts: EmitOpti
     return;
   }
   await writeStream(process.stdout, text);
+}
+
+/**
+ * Writes rendered rows to `--out`, or stdout without it. When `--out` fails (the calls already ran), says so on
+ * stderr, prints the rows to stdout instead and returns the error for the caller to exit 12 with.
+ */
+export async function writeRowsText(text: string, format: Format, out: string | undefined): Promise<{ outError?: HgiError }> {
+  if (!out) {
+    await emitText(text, format);
+    return {};
+  }
+  try {
+    await emitText(text, format, { out });
+    return {};
+  } catch (err) {
+    const outError = toHgiError(err);
+    const note = `hgi: could not write ${out} (${String(outError.details?.reason ?? outError.code)}); the rows were printed to stdout instead.`;
+    process.stderr.write(`${sanitizeForTerminal(redact(note))}\n`);
+    try {
+      await emitText(text, format);
+    } catch {
+      // stdout is gone too; the caller's error still says what happened
+    }
+    return { outError };
+  }
 }

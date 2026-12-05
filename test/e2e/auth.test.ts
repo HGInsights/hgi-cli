@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { credentialsFile, makeSandbox, readCreds, runCli, startCli, type Sandbox } from '../support/cli.js';
 import { errorBody, expireAccessToken, login, seedServer } from '../support/e2e.js';
-import { FakeServer } from '../support/fake-server.js';
+import { FakeServer, textResult } from '../support/fake-server.js';
 
 const server = new FakeServer();
 let sb: Sandbox;
@@ -210,6 +210,10 @@ describe('Story 9: tokens do not leak; logout revokes', () => {
     expect((await run(['auth', 'whoami'])).code).toBe(0);
     expect((await run(['tools', 'list', '--json'])).code).toBe(0);
     expect((await run(['call', 'company_lookup', '--input', '{"domain":"acme.com"}'])).code).toBe(0);
+    server.tools = server.tools.concat({ name: 'get_vendor_information', inputSchema: { type: 'object', properties: { vendor_name: { type: 'string' }, limit: { type: 'integer' } } }, annotations: { readOnlyHint: true } });
+    server.handlers.set('get_vendor_information', () => textResult({ vendors: [{ vendor_id: 1, vendor_name: 'Acme' }] }, 0));
+    expect((await run(['lookup', 'vendors', 'acme'])).code).toBe(0);
+    expect((await run(['lookup', '--list'])).code).toBe(0);
     expireAccessToken(sb);
     expect((await run(['call', 'company_lookup', '--input', '{"domain":"acme.com"}'])).code).toBe(0);
     const rotated = readCreds(sb);
@@ -221,7 +225,8 @@ describe('Story 9: tokens do not leak; logout revokes', () => {
 
     const all = outputs.join('\n');
     for (const t of tokens) expect(all).not.toContain(t);
-    for (const file of fs.readdirSync(sb.cacheDir)) {
+    for (const file of fs.readdirSync(sb.cacheDir, { recursive: true, encoding: 'utf8' })) {
+      if (!fs.statSync(path.join(sb.cacheDir, file)).isFile()) continue;
       const text = fs.readFileSync(path.join(sb.cacheDir, file), 'utf8');
       for (const t of tokens) expect(text).not.toContain(t);
     }

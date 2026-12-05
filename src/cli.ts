@@ -3,6 +3,7 @@ import { VERSION } from './config.js';
 import { registerAuthCommands } from './commands/auth.js';
 import { registerBudgetCommands } from './commands/budget.js';
 import { registerInvokeCommands } from './commands/invoke.js';
+import { registerLookupCommands } from './commands/lookup.js';
 import { registerSkillCommands } from './commands/skill.js';
 import { registerToolsCommands } from './commands/tools.js';
 import { registerUsageCommands } from './commands/usage.js';
@@ -25,6 +26,7 @@ export function buildProgram(): Command {
   registerAuthCommands(program);
   registerToolsCommands(program);
   registerInvokeCommands(program);
+  registerLookupCommands(program);
   registerUsageCommands(program);
   registerBudgetCommands(program);
   registerSkillCommands(program);

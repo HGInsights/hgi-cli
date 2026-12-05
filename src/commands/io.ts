@@ -1,3 +1,4 @@
+import { escapeJsonForTerminal, sanitizeForTerminal } from '../output/sanitize.js';
 export async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk as Buffer));
@@ -38,4 +39,39 @@ export function reportRetry(e: RetryEvent): void {
       ? `${JSON.stringify({ retry: event })}\n`
       : `hgi: retry ${event.attempt}/${event.max}: ${event.code}, waiting ${event.wait_seconds}s\n`,
   );
+}
+
+/**
+ * `hgi lookup`'s credit line: the sum over the calls it sent, plus how many were sent and answered from the cache.
+ * Catalogue tools cost 0, so a sum above 0 is called out.
+ */
+export function reportLookupCredit(cost: number | null, sent: number, cached: number): void {
+  const billed = cost !== null && cost > 0;
+  if (stderrWantsJson()) {
+    process.stderr.write(`${JSON.stringify({ credit_cost: cost, calls_sent: sent, calls_cached: cached, ...(billed ? { billed: true } : {}) })}\n`);
+    return;
+  }
+  const note = billed ? ' (a catalogue tool billed; expected 0)' : '';
+  process.stderr.write(`credit_cost: ${cost ?? 'unknown'}${note} (${sent} ${sent === 1 ? 'call' : 'calls'} sent, ${cached} from cache)\n`);
+}
+
+export interface LookupSummary {
+  names: number;
+  matched: number;
+  not_found: string[];
+  ambiguous: number;
+  failed: number;
+}
+
+/** One summary line after `hgi lookup`'s rows: plain on a terminal, `{"lookup_summary":{...}}` otherwise. */
+export function reportLookupSummary(s: LookupSummary): void {
+  if (stderrWantsJson()) {
+    process.stderr.write(`${escapeJsonForTerminal(JSON.stringify({ lookup_summary: s }))}\n`);
+    return;
+  }
+  const parts = [`lookup: ${s.matched} of ${s.names} ${s.names === 1 ? 'name' : 'names'} matched`];
+  if (s.not_found.length > 0) parts.push(`${s.not_found.length} not found: ${s.not_found.map((n) => JSON.stringify(n)).join(', ')}`);
+  if (s.ambiguous > 0) parts.push(`${s.ambiguous} ambiguous`);
+  if (s.failed > 0) parts.push(`${s.failed} failed`);
+  process.stderr.write(`${sanitizeForTerminal(parts.join('; '))}\n`);
 }
