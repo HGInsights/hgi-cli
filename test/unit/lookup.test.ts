@@ -67,6 +67,9 @@ describe('matching', () => {
     expect(rank('vendors', 'Acme Inc', cands, { limit: 5, exact: true })[0]?.match).toBe('none');
     const loose = rank('vendors', 'ACME', cands, { limit: 1, exact: false });
     expect(loose.map((r) => r.id).sort()).toEqual([1, 2]);
+    // "Cloud Hybrid" also scores 1 (same words) and sorts before "hybrid cloud" by name, but never displaces an exact row.
+    const tie = rank('intent-topics', 'hybrid cloud', pool([{ name: 'Cloud Hybrid', id: 'x' }, { name: 'Hybrid Cloud', id: 'a' }, { name: 'hybrid cloud', id: 'b' }]), { limit: 1, exact: false });
+    expect(tie.map((r) => r.id).sort()).toEqual(['a', 'b']);
     expect(rank('vendors', 'Acme Corp', cands, { limit: 5, exact: true })).toHaveLength(1);
     expect(rank('vendors', 'Acme Corp', cands, { limit: 5, exact: true })[0]?.ambiguous).toBeUndefined();
   });

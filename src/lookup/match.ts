@@ -79,8 +79,8 @@ export function noneRow(kind: LookupKind, query: string): LookupRow {
 }
 
 /**
- * Ranks one name's pooled candidates: deduplicated by id (first wins), scored, sorted by score descending then
- * name. A name with more than one exact match marks each exact row `ambiguous`. Every exact row is kept (never cut
+ * Ranks one name's pooled candidates: deduplicated by id (first wins), scored, sorted exact first, then by score
+ * descending, then name. A name with more than one exact match marks each exact row `ambiguous`. Every exact row is kept (never cut
  * by `limit`, so none is picked silently); `exact` keeps only those, otherwise the top `limit` (or more exact rows).
  * No candidate: one `none` row.
  */
@@ -96,10 +96,12 @@ export function rank(kind: LookupKind, query: string, pooled: Pooled[], opts: { 
     if (c.path !== undefined) row.path = c.path;
     rows.push(row);
   });
-  rows.sort((a, b) => b.score - a.score || (a.name ?? '').localeCompare(b.name ?? '') || a.order - b.order);
+  // Exact rows first (a reordering of the same words also scores 1), then score, name and server order.
+  const exactFirst = (r: LookupRow) => (r.match === 'exact' ? 0 : 1);
+  rows.sort((a, b) => exactFirst(a) - exactFirst(b) || b.score - a.score || (a.name ?? '').localeCompare(b.name ?? '') || a.order - b.order);
   const exactCount = rows.filter((r) => r.match === 'exact').length;
   if (exactCount > 1) for (const r of rows) if (r.match === 'exact') r.ambiguous = true;
-  // Exact rows sort first; every one of them is kept even past `limit`, so none is picked silently.
+  // Every exact row is kept even past `limit`, so none is picked silently.
   const kept = opts.exact ? rows.filter((r) => r.match === 'exact') : rows.slice(0, Math.max(opts.limit, exactCount));
   if (kept.length === 0) return [noneRow(kind, query)];
   return kept.map(({ order: _order, ...r }) => r);

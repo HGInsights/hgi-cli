@@ -127,7 +127,7 @@ Without `--all-pages`, `--meta` is unchanged. `--all-pages` is not available on 
 
 ## `hgi lookup`
 
-`hgi lookup <kind> <name...>` (or `--file`) prints rows, grouped by name in input order, best first:
+`hgi lookup <kind> <name...>` (or `--file`) prints rows, grouped by name in input order, exact matches first, then best score:
 
 ```json
 [
