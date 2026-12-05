@@ -10,7 +10,7 @@ import { redactDeep } from '../redact.js';
 import { emit, preflightOutput } from './emit.js';
 import { parseTimeoutMs } from './invoke.js';
 
-export interface DoctorReport {
+interface DoctorReport {
   schema: 1;
   ok: boolean;
   hgi_version: string;

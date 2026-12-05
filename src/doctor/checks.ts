@@ -15,8 +15,7 @@ import { isSupportedNode } from '../node-guard.js';
 import { redact } from '../redact.js';
 import type { InstallMethod } from './install-method.js';
 
-export const CHECK_IDS = ['version', 'node', 'server_url', 'proxy', 'ca_certs', 'dns', 'reach', 'oauth_metadata', 'sign_in', 'skill'] as const;
-export type CheckId = (typeof CHECK_IDS)[number];
+export type CheckId = 'version' | 'node' | 'server_url' | 'proxy' | 'ca_certs' | 'dns' | 'reach' | 'oauth_metadata' | 'sign_in' | 'skill';
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip';
 
 export interface CheckResult {
@@ -210,7 +209,7 @@ async function checkReach(input: DoctorInput): Promise<CheckResult> {
 type CredState = { ok: true; credPath: string; found: Inspection } | { ok: false; error: HgiError };
 
 /** Reads the stored credentials once, before any request: this registers both tokens with `redact()`. */
-export function prepareCredentials(base: string, env: NodeJS.ProcessEnv): CredState {
+function prepareCredentials(base: string, env: NodeJS.ProcessEnv): CredState {
   try {
     const credPath = credentialsPath(base, env);
     return { ok: true, credPath, found: inspectCredentials(credPath) };
