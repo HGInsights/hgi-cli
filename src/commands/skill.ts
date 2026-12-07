@@ -6,7 +6,7 @@ import { HgiError } from '../errors.js';
 import { SKILL_MD } from '../generated/skill-md.js';
 import { emit } from './emit.js';
 
-function defaultSkillsDir(): string {
+export function defaultSkillsDir(): string {
   const claude = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude');
   return path.join(claude, 'skills');
 }

@@ -52,6 +52,7 @@
     "@eslint/js": "^9.0.0",
     "@types/node": "^22.0.0",
     "@types/proper-lockfile": "^4.1.4",
+    "acorn": "^8.18.0",
     "eslint": "^9.0.0",
     "postject": "1.0.0-alpha.6",
     "tsup": "^8.5.1",

@@ -16,6 +16,8 @@ export const EXIT = {
   FORBIDDEN: 11,
   LOCAL_STATE: 12,
   BUDGET: 13,
+  DOCTOR: 14,
+  UNSUPPORTED_RUNTIME: 15,
 } as const;
 
 export type ErrorCode =
@@ -36,7 +38,9 @@ export type ErrorCode =
   | 'network_proxy_tls'
   | 'wrong_verb'
   | 'forbidden'
-  | 'local_state_error';
+  | 'local_state_error'
+  | 'doctor_check_failed'
+  | 'unsupported_runtime';
 
 export const ERROR_EXIT: Record<ErrorCode, number> = {
   internal_error: EXIT.INTERNAL,
@@ -57,6 +61,8 @@ export const ERROR_EXIT: Record<ErrorCode, number> = {
   wrong_verb: EXIT.WRONG_VERB,
   forbidden: EXIT.FORBIDDEN,
   local_state_error: EXIT.LOCAL_STATE,
+  doctor_check_failed: EXIT.DOCTOR,
+  unsupported_runtime: EXIT.UNSUPPORTED_RUNTIME,
 };
 
 export const LOGIN_HINT = 'Run `hgi auth login` to sign in again.';
